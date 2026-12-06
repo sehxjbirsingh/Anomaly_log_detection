@@ -61,26 +61,27 @@ def run_dbscan(X: np.ndarray, eps: float = 2.2, min_samples: int = 8):
     return pred, scores, model
 
 
-def build_consensus(pred_dict: dict) -> pd.Series:
+def build_consensus(pred_dict: dict, min_votes: int = 2) -> pd.Series:
     """
     Combines binary predictions from multiple models into a consensus vote.
-    A point flagged by >=2 of 3 models is treated as a high-confidence anomaly.
+    A point flagged by >=min_votes of 3 models (default 2) is treated as a
+    high-confidence anomaly.
     """
     votes = pd.DataFrame(pred_dict).sum(axis=1)
-    consensus = (votes >= 2).astype(int)
+    consensus = (votes >= min_votes).astype(int)
     return consensus, votes
 
 
-def run_all_models(X: np.ndarray) -> dict:
-    if_pred, if_scores, if_model = run_isolation_forest(X)
-    lof_pred, lof_scores, lof_model = run_lof(X)
+def run_all_models(X: np.ndarray, contamination: float = CONTAMINATION, min_votes: int = 2) -> dict:
+    if_pred, if_scores, if_model = run_isolation_forest(X, contamination=contamination)
+    lof_pred, lof_scores, lof_model = run_lof(X, contamination=contamination)
     db_pred, db_scores, db_model = run_dbscan(X)
 
     consensus, votes = build_consensus({
         "isolation_forest": if_pred,
         "lof": lof_pred,
         "dbscan": db_pred,
-    })
+    }, min_votes=min_votes)
 
     return {
         "isolation_forest": {"pred": if_pred, "scores": if_scores, "model": if_model},

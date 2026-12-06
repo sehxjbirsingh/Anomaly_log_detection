@@ -37,7 +37,9 @@ anomaly_log_detection/
 │   ├── anomaly_types_caught.png
 │   ├── annotated_results.csv
 │   └── report.md
-├── main.py                  # runs the full pipeline end-to-end
+├── web/                     # LogSentinel web UI (index.html, styles.css, app.js)
+├── main.py                  # runs the full pipeline end-to-end (run_pipeline())
+├── app.py                   # local web server for the LogSentinel UI
 ├── requirements.txt
 └── README.md
 ```
@@ -109,6 +111,31 @@ python3 main.py
 
 This will (re)generate the dataset if missing, run the full pipeline, and
 write all outputs to `outputs/`. Runtime is a few seconds on 5,000 rows.
+
+## Web UI — LogSentinel
+
+```bash
+python app.py
+```
+
+This opens http://127.0.0.1:8000 in your browser (use `--port 8080` to change
+the port, `--no-browser` to skip opening a tab). It needs nothing beyond
+`requirements.txt`; the server uses Python's built-in `http.server`.
+
+- **Overview** — entries analyzed, flagged count, precision/recall/F1 per model
+  (switch between Consensus, Isolation Forest, LOF and DBSCAN), flags per day
+  and per service, a searchable table of flagged events, CSV export, and the
+  charts from the last run.
+- **Investigate** — one flagged event: each model's verdict and score, how its
+  values compare with normal traffic, the raw log line, the user's nearby
+  requests, and buttons to confirm or dismiss it. Verdicts and notes are saved
+  to `outputs/verdicts.json` and survive re-runs.
+- **Run pipeline** — upload a CSV (saved to `data/uploads/`), check that the
+  required columns are present, set the expected anomaly rate and the vote rule
+  (1, 2 or 3 of 3 models), and run. Logs without an `is_anomaly` column work
+  too; the UI then hides the ground-truth metrics.
+- **Themes** — pick Graphite amber, Midnight SOC, Carbon violet, Terminal green
+  or Nord frost from the sidebar. Your choice is remembered in the browser.
 
 ## Ideas to extend this project
 
