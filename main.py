@@ -162,7 +162,7 @@ def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATIO
         "rule": rule_label(min_votes),
         "dbscan_eps": float(results["dbscan"]["model"].eps_),
         "has_labels": bool(has_labels),
-        "finished_at": datetime.now().isoformat(timespec="seconds"),
+        "finished_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "metrics": {
             name: {"precision": p, "recall": r, "f1": f1, "roc_auc": None if auc != auc else auc}
             for name, p, r, f1, auc in eval_rows

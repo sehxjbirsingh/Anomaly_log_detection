@@ -184,7 +184,7 @@ def build_summary():
             "has_labels": "is_anomaly" in df.columns,
             "ground_truth": int(df["is_anomaly"].sum()) if "is_anomaly" in df.columns else None,
             "finished_at": meta.get("finished_at") or datetime.fromtimestamp(
-                os.path.getmtime(pipeline.RESULTS_CSV)).isoformat(timespec="seconds"),
+                os.path.getmtime(pipeline.RESULTS_CSV)).astimezone().isoformat(timespec="seconds"),
             "services": int(df["service"].nunique()),
             "users": int(df["user"].nunique()),
             "date_from": df["timestamp"].min(),
@@ -298,7 +298,7 @@ def save_verdict(event_id: int, verdict, note: str):
             v.pop(key, None)
         else:
             v[key] = {"verdict": verdict, "note": note[:2000],
-                      "updated_at": datetime.now().isoformat(timespec="seconds")}
+                      "updated_at": datetime.now().astimezone().isoformat(timespec="seconds")}
         os.makedirs(OUTPUT_DIR, exist_ok=True)
         tmp = VERDICTS_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -370,7 +370,7 @@ def start_run(dataset_rel, contamination, min_votes):
         if _run["status"] == "running":
             raise RuntimeError("A run is already in progress")
         _run.update(status="running", step=0, message="Starting", error=None,
-                    started_at=datetime.now().isoformat(timespec="seconds"), finished_at=None)
+                    started_at=datetime.now().astimezone().isoformat(timespec="seconds"), finished_at=None)
 
     def progress(step, message):
         _run.update(step=step, message=message)
@@ -384,7 +384,7 @@ def start_run(dataset_rel, contamination, min_votes):
             traceback.print_exc()
             _run.update(status="error", error=str(exc), message="Failed")
         finally:
-            _run["finished_at"] = datetime.now().isoformat(timespec="seconds")
+            _run["finished_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
 
     threading.Thread(target=work, daemon=True).start()
 
