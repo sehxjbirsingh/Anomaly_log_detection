@@ -4,105 +4,175 @@
   "true_rate": 0.029280371995318757,
   "unique_vectors": 589,
   "runs": {
-    "sample_default_contamination": {
-      "n": 50000,
-      "contamination": 0.04,
-      "results": {
-        "isolation_forest": {
-          "flagged": 1993,
-          "precision": 0.4897139989964877,
-          "recall": 0.6666666666666666,
-          "f1": 0.5646514318773503,
-          "roc_auc": 0.9642451963434724,
-          "seconds": 0.98
-        },
-        "lof": {
-          "flagged": 616,
-          "precision": 0.48538961038961037,
-          "recall": 0.20423497267759563,
-          "f1": 0.2875,
-          "roc_auc": 0.5510122239838201,
-          "seconds": 1.42
-        },
-        "dbscan": {
-          "flagged": 64,
-          "precision": 0.828125,
-          "recall": 0.036202185792349725,
-          "f1": 0.0693717277486911,
-          "roc_auc": 0.5179877749466117,
-          "seconds": 0.25
-        },
-        "consensus": {
-          "flagged": 285,
-          "precision": 0.7473684210526316,
-          "recall": 0.14549180327868852,
-          "f1": 0.24356775300171526,
-          "roc_auc": null
-        }
-      }
-    },
-    "sample_true_contamination": {
-      "n": 50000,
-      "contamination": 0.029280371995318757,
-      "results": {
-        "isolation_forest": {
-          "flagged": 1088,
-          "precision": 0.8097426470588235,
-          "recall": 0.601775956284153,
-          "f1": 0.6904388714733543,
-          "roc_auc": 0.9642451963434724,
-          "seconds": 1.01
-        },
-        "lof": {
-          "flagged": 616,
-          "precision": 0.48538961038961037,
-          "recall": 0.20423497267759563,
-          "f1": 0.2875,
-          "roc_auc": 0.5510122239838201,
-          "seconds": 1.41
-        },
-        "dbscan": {
-          "flagged": 64,
-          "precision": 0.828125,
-          "recall": 0.036202185792349725,
-          "f1": 0.0693717277486911,
-          "roc_auc": 0.5179877749466117,
-          "seconds": 0.26
-        },
-        "consensus": {
-          "flagged": 215,
-          "precision": 0.7627906976744186,
-          "recall": 0.11202185792349727,
-          "f1": 0.1953543776057177,
-          "roc_auc": null
-        }
-      }
-    },
-    "full_if_default_contamination": {
+    "full_default_contamination": {
       "n": 575061,
       "contamination": 0.04,
+      "seconds": 54.1,
       "results": {
         "isolation_forest": {
           "flagged": 22758,
           "precision": 0.48000703049477106,
           "recall": 0.6487706378429742,
           "f1": 0.5517729063541772,
-          "roc_auc": 0.9586651773053686,
-          "seconds": 8.75
+          "roc_auc": 0.9586651773053686
+        },
+        "lof": {
+          "flagged": 6406,
+          "precision": 0.996721823290665,
+          "recall": 0.37920180544007603,
+          "f1": 0.5493890896575461,
+          "roc_auc": 0.5224477004579153
+        },
+        "dbscan": {
+          "flagged": 829,
+          "precision": 0.6911942098914354,
+          "recall": 0.034030169853901886,
+          "f1": 0.06486670062829003,
+          "roc_auc": 0.4613205637880616,
+          "eps": 1e-06
+        },
+        "vote_2_of_3": {
+          "flagged": 6912,
+          "precision": 0.9736689814814815,
+          "recall": 0.3996911747238389,
+          "f1": 0.5667368421052632,
+          "roc_auc": null
+        },
+        "ensemble": {
+          "flagged": 11446,
+          "precision": 0.9019744889044208,
+          "recall": 0.6131369521320822,
+          "f1": 0.7300240418611229,
+          "roc_auc": 0.9453807173572124
         }
       }
     },
-    "full_if_true_contamination": {
+    "full_true_contamination": {
       "n": 575061,
       "contamination": 0.029280371995318757,
+      "seconds": 55.3,
       "results": {
         "isolation_forest": {
           "flagged": 12218,
           "precision": 0.8047143558683909,
           "recall": 0.5839173298491507,
           "f1": 0.676762114537445,
-          "roc_auc": 0.9586651773053686,
-          "seconds": 8.72
+          "roc_auc": 0.9586651773053686
+        },
+        "lof": {
+          "flagged": 6406,
+          "precision": 0.996721823290665,
+          "recall": 0.37920180544007603,
+          "f1": 0.5493890896575461,
+          "roc_auc": 0.5224477004579153
+        },
+        "dbscan": {
+          "flagged": 829,
+          "precision": 0.6911942098914354,
+          "recall": 0.034030169853901886,
+          "f1": 0.06486670062829003,
+          "roc_auc": 0.4613205637880616,
+          "eps": 1e-06
+        },
+        "vote_2_of_3": {
+          "flagged": 6689,
+          "precision": 0.9898340559126925,
+          "recall": 0.39321772181969356,
+          "f1": 0.5628426913758661,
+          "roc_auc": null
+        },
+        "ensemble": {
+          "flagged": 11446,
+          "precision": 0.9019744889044208,
+          "recall": 0.6131369521320822,
+          "f1": 0.7300240418611229,
+          "roc_auc": 0.9453807173572124
+        }
+      }
+    },
+    "sample50k_default_contamination": {
+      "n": 50000,
+      "contamination": 0.04,
+      "seconds": 5.3,
+      "results": {
+        "isolation_forest": {
+          "flagged": 1993,
+          "precision": 0.4897139989964877,
+          "recall": 0.6666666666666666,
+          "f1": 0.5646514318773503,
+          "roc_auc": 0.9642451963434724
+        },
+        "lof": {
+          "flagged": 809,
+          "precision": 0.9913473423980222,
+          "recall": 0.5478142076502732,
+          "f1": 0.7056753189617246,
+          "roc_auc": 0.6334655418298041
+        },
+        "dbscan": {
+          "flagged": 387,
+          "precision": 0.49612403100775193,
+          "recall": 0.13114754098360656,
+          "f1": 0.20745542949756887,
+          "roc_auc": 0.5799527726476026,
+          "eps": 1e-06
+        },
+        "vote_2_of_3": {
+          "flagged": 841,
+          "precision": 0.9227110582639715,
+          "recall": 0.5300546448087432,
+          "f1": 0.6733188720173536,
+          "roc_auc": null
+        },
+        "ensemble": {
+          "flagged": 1695,
+          "precision": 0.6979351032448378,
+          "recall": 0.8080601092896175,
+          "f1": 0.7489711934156379,
+          "roc_auc": 0.9880083939722281
+        }
+      }
+    },
+    "sample50k_true_contamination": {
+      "n": 50000,
+      "contamination": 0.029280371995318757,
+      "seconds": 5.4,
+      "results": {
+        "isolation_forest": {
+          "flagged": 1088,
+          "precision": 0.8097426470588235,
+          "recall": 0.601775956284153,
+          "f1": 0.6904388714733543,
+          "roc_auc": 0.9642451963434724
+        },
+        "lof": {
+          "flagged": 809,
+          "precision": 0.9913473423980222,
+          "recall": 0.5478142076502732,
+          "f1": 0.7056753189617246,
+          "roc_auc": 0.6334655418298041
+        },
+        "dbscan": {
+          "flagged": 387,
+          "precision": 0.49612403100775193,
+          "recall": 0.13114754098360656,
+          "f1": 0.20745542949756887,
+          "roc_auc": 0.5799527726476026,
+          "eps": 1e-06
+        },
+        "vote_2_of_3": {
+          "flagged": 770,
+          "precision": 0.9428571428571428,
+          "recall": 0.4959016393442623,
+          "f1": 0.6499552372426142,
+          "roc_auc": null
+        },
+        "ensemble": {
+          "flagged": 1390,
+          "precision": 0.7381294964028777,
+          "recall": 0.7008196721311475,
+          "f1": 0.7189908899789769,
+          "roc_auc": 0.9880083939722281
         }
       }
     }

@@ -122,7 +122,7 @@ def _dispatch(req):
             return {
                 "datasets": backend.list_datasets(),
                 "required": pipeline.REQUIRED_COLUMNS,
-                "defaults": {"contamination": pipeline.CONTAMINATION, "min_votes": 2},
+                "defaults": {"contamination": pipeline.CONTAMINATION, "min_votes": pipeline.DEFAULT_MIN_VOTES},
                 "last": backend.load_meta(),
             }
         if p == "/api/run/status":
@@ -142,7 +142,7 @@ def _dispatch(req):
             backend.start_run(
                 payload.get("dataset"),
                 float(payload.get("contamination", pipeline.CONTAMINATION)),
-                int(payload.get("min_votes", 2)),
+                int(payload.get("min_votes", pipeline.DEFAULT_MIN_VOTES)),
             )
             return dict(backend._run)
         if p == "/api/upload":

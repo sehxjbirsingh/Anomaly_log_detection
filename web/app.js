@@ -151,7 +151,13 @@
       view.innerHTML = `<div class="notice error">Something went wrong: ${esc(err.message)}</div>`;
     });
   }
-  window.addEventListener("hashchange", () => { route(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", () => {
+    route();
+    view.focus({ preventScroll: true });
+    const shell = document.querySelector(".shell");
+    if (shell) shell.scrollTop = 0;
+    window.scrollTo(0, 0);
+  });
 
   /* ---------- Overview ---------- */
   async function renderOverview() {
@@ -210,7 +216,7 @@
       <header class="page-head">
         <div><div class="eyebrow">${esc(range)} · last run ${esc(ago(m.finished_at))}</div><h1>Anomaly overview</h1></div>
         <div class="seg" role="group" aria-label="Detection model">
-          ${MODELS.map(([k, label]) => `<button type="button" data-model="${k}" aria-pressed="${k === state.model}">${k === "consensus" ? `Consensus (≥${m.min_votes}/3)` : esc(label)}</button>`).join("")}
+          ${MODELS.map(([k, label]) => `<button type="button" data-model="${k}" aria-pressed="${k === state.model}">${k === "consensus" ? (m.min_votes ? `Consensus (≥${m.min_votes}/3)` : "Consensus (ensemble)") : esc(label)}</button>`).join("")}
         </div>
       </header>
       <section class="kpis" id="kpis" aria-label="Key numbers"></section>
@@ -281,10 +287,10 @@
     const label = MODELS.find((x) => x[0] === state.model)[1];
     const perDay = s.daily.length ? Math.round(m.rows / s.daily.length) : m.rows;
     const notes = {
-      consensus: `Flagged by ≥${m.min_votes} of 3 models`,
+      consensus: m.min_votes ? `Flagged by ≥${m.min_votes} of 3 models` : "Top-ranked by IF or k-NN distance",
       isolation_forest: mm.roc_auc != null ? `ROC-AUC ${dec(mm.roc_auc)}` : "Tree-based global outliers",
       lof: mm.roc_auc != null ? `ROC-AUC ${dec(mm.roc_auc)}` : "Density-based local outliers",
-      dbscan: "Points outside every dense cluster",
+      dbscan: mm.roc_auc != null ? `ROC-AUC ${dec(mm.roc_auc)} (k-NN distance)` : "Points outside every dense cluster",
     };
     document.getElementById("kpis").innerHTML = `
       <div class="card kpi"><div class="label">Log entries analyzed</div><div class="value">${fmt(m.rows)}</div><div class="sub">≈${fmt(perDay)} per day</div></div>
@@ -317,7 +323,7 @@
         </span>
         <span class="score">${dec(e.score)}</span>
         <span>${e.verdict === "confirmed" ? '<span class="tag ok">Confirmed</span>' : e.verdict === "false_positive" ? '<span class="tag fp">Dismissed</span>' : ""}</span>
-      </a>`).join("") : `<div class="empty" style="padding:24px">${state.model === "consensus" ? "No events match this filter." : "No consensus-flagged events match. This list only shows events the consensus vote flagged."}</div>`;
+      </a>`).join("") : `<div class="empty" style="padding:24px">${state.model === "consensus" ? "No events match this filter." : "No consensus-flagged events match. This list only shows events the consensus flagged."}</div>`;
     const foot = document.getElementById("tfoot");
     foot.innerHTML = `<span>Showing ${shown.length} of ${list.length} events${MODEL_COL[state.model] ? " also flagged by " + esc(MODELS.find((x) => x[0] === state.model)[1]) : ""}</span>
       ${list.length > shown.length ? '<button type="button" class="btn" id="more">Show 25 more</button>' : ""}`;
@@ -467,7 +473,7 @@
     const last = info.last || {};
     let selected = (info.datasets.find((d) => d.current) || info.datasets[0] || {}).id || null;
     let contamination = last.contamination || info.defaults.contamination;
-    let minVotes = last.min_votes || info.defaults.min_votes;
+    let minVotes = last.min_votes ?? info.defaults.min_votes;
 
     view.innerHTML = `
       <header><h1>Run a new analysis</h1><p class="lead">Upload a log CSV, check the column mapping and model settings, then run all three detectors. No labels needed.</p></header>
@@ -496,18 +502,19 @@
             <div class="field">
               <label for="cont"><span>Expected anomaly rate</span><span class="mono" style="color:var(--anom)" id="cont-val"></span></label>
               <input id="cont" type="range" min="0.5" max="10" step="0.5">
-              <span class="sub">Used by Isolation Forest and LOF (contamination)</span>
+              <span class="sub">Share of events to flag (contamination). Also sets DBSCAN's eps automatically.</span>
             </div>
             <div class="kv">
               <div><span>Isolation Forest</span><span class="mono muted">200 trees</span></div>
               <div><span>LOF</span><span class="mono muted">k = 25</span></div>
-              <div><span>DBSCAN</span><span class="mono muted">eps 2.2 · min 8</span></div>
+              <div><span>DBSCAN</span><span class="mono muted">eps auto · min 8</span></div>
             </div>
             <fieldset>
               <legend>Flag an event when</legend>
               <div class="radios">
+                <label><input type="radio" name="vote" value="0">Ensemble score: top-ranked by Isolation Forest or k-NN distance (recommended)</label>
                 <label><input type="radio" name="vote" value="1">Any model flags it (most alerts)</label>
-                <label><input type="radio" name="vote" value="2">2 of 3 models agree (recommended)</label>
+                <label><input type="radio" name="vote" value="2">2 of 3 models agree</label>
                 <label><input type="radio" name="vote" value="3">All 3 agree (fewest alerts)</label>
               </div>
             </fieldset>

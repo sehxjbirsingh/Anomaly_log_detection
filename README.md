@@ -38,6 +38,8 @@ anomaly_log_detection/
 │   ├── annotated_results.csv
 │   └── report.md
 ├── web/                     # LogSentinel web UI (index.html, styles.css, app.js)
+├── benchmarks/
+│   └── hdfs_benchmark.py    # evaluation on the real, labelled HDFS_v1 logs (Loghub)
 ├── main.py                  # runs the full pipeline end-to-end (run_pipeline())
 ├── app.py                   # local web server for the LogSentinel UI
 ├── requirements.txt
@@ -68,10 +70,21 @@ algorithms:
 | Model | Type | Good at |
 |---|---|---|
 | **Isolation Forest** | Tree-based | Global outliers (extreme values), fast, scales well |
-| **Local Outlier Factor (LOF)** | Density-based | Local anomalies within otherwise-normal neighborhoods |
-| **DBSCAN** | Clustering-based | Points that don't belong to any dense cluster |
+| **Local Outlier Factor (LOF)** | Density-based | Rare patterns among otherwise-normal neighbourhoods |
+| **DBSCAN** | Clustering-based | Points that don't belong to any dense cluster; scored by k-NN distance |
 
-A **consensus vote** flags anything caught by 2 or more of the 3 models.
+Real log features are often heavily duplicated (HDFS_v1's 575k blocks are only
+589 distinct vectors), which breaks neighbour-based models. So LOF scores each
+*unique* row once, DBSCAN runs on unique rows weighted by how often they occur
+(same result, tiny memory), and DBSCAN's `eps` is chosen automatically from the
+data instead of being hard-coded. On data without duplicates these are exactly
+the plain algorithms.
+
+The default flag rule is a **score ensemble**: each event's Isolation Forest
+score and k-NN distance are turned into percentile ranks, the higher of the two
+is its ensemble score, and the top `contamination` share is flagged. On both
+the synthetic data and HDFS_v1 this beat every single model and the majority
+vote. The vote rules (any / 2 of 3 / all 3 models) are still available.
 
 **4. Evaluation & visualization** (`src/visualize.py`, `main.py`). Since this
 demo dataset happens to have ground truth, we report precision/recall/F1/ROC-AUC
@@ -79,25 +92,44 @@ per model purely to validate the approach — and generate a 2×2 PCA plot
 comparing each model's flags against ground truth, score histograms, a
 performance bar chart, and a per-anomaly-type recall breakdown.
 
-## Results (on the included synthetic dataset)
+## Results
+
+**Synthetic dataset (5,000 log lines, 4% injected anomalies)**
 
 | Model | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|
 | Isolation Forest | 0.775 | 0.775 | 0.775 | 0.986 |
 | Local Outlier Factor | 0.075 | 0.075 | 0.075 | 0.479 |
-| DBSCAN | 0.328 | 0.750 | 0.456 | 0.843 |
-| **Consensus (≥2 votes)** | 0.525 | 0.695 | 0.598 | — |
+| DBSCAN (auto eps) | 0.861 | 0.495 | 0.629 | 0.995 |
+| **Ensemble (default)** | **0.824** | **0.820** | **0.822** | 0.993 |
+| 2-of-3 vote (previous default) | 0.525 | 0.695 | 0.598 | — |
 
-**Isolation Forest was the clear winner** here, because most injected
-anomalies (latency spikes, resource exhaustion, brute-force attempts) are
-*global* outliers — extreme values far from the bulk of normal traffic —
-which is exactly what tree-based isolation excels at. **LOF underperformed**
-because it hunts for *local* density anomalies, and in this feature space the
-injected anomalies don't sit in locally sparse neighborhoods the way LOF
-expects. This is a genuinely useful, realistic finding: in practice you'd
-pick your algorithm(s) based on which anomaly shapes matter most to you, or
-rely on the consensus vote for a balanced, more conservative alert (fewer
-false positives) at the cost of missing some true anomalies.
+**Real logs: HDFS_v1 from Loghub (575,061 blocks, 2.93% real failures)**, all
+blocks, default 4% setting (`benchmarks/hdfs_benchmark.py`):
+
+| Model | Precision | Recall | F1 | ROC-AUC |
+|---|---|---|---|---|
+| Isolation Forest | 0.480 | 0.649 | 0.552 | 0.959 |
+| Local Outlier Factor | 0.997 | 0.379 | 0.549 | 0.522 |
+| DBSCAN (auto eps) | 0.691 | 0.034 | 0.065 | 0.461 |
+| 2-of-3 vote | 0.974 | 0.400 | 0.567 | — |
+| **Ensemble (default)** | **0.902** | **0.613** | **0.730** | 0.945 |
+
+Before the duplicate-aware changes, the 2-of-3 vote scored F1 0.244 on a
+50k-block HDFS sample (now 0.673) and LOF scored 0.287 (now 0.706). Full
+tables are in `outputs/hdfs_benchmark.md`.
+
+What this shows:
+- **Isolation Forest ranks well everywhere** (ROC-AUC ~0.96–0.99); its F1 mostly
+  depends on how close the expected anomaly rate is to the real one.
+- **k-NN distance complements it**: it catches points far from any dense
+  region that the forest ranks lower, so taking the better of the two ranks
+  improves both precision and recall.
+- **LOF is data-dependent**: useless on the synthetic data (anomalies there
+  are global, not local, outliers) but very precise on HDFS once duplicates
+  are handled. That is why it votes but is not part of the ensemble.
+- **DBSCAN's flags stay weak on HDFS**, because rare failure patterns repeat
+  often enough to form their own small dense clusters.
 
 See `outputs/report.md` for the full written report and `outputs/*.png` for
 all charts.
@@ -111,6 +143,16 @@ python3 main.py
 
 This will (re)generate the dataset if missing, run the full pipeline, and
 write all outputs to `outputs/`. Runtime is a few seconds on 5,000 rows.
+
+To reproduce the HDFS results, download `HDFS_v1.zip` (187 MB) from
+[Loghub on Zenodo](https://zenodo.org/records/8196385), extract its
+`preprocessed/` folder to `data/hdfs/preprocessed/`, then run:
+
+```bash
+python benchmarks/hdfs_benchmark.py
+```
+
+It takes about two minutes and writes `outputs/hdfs_benchmark.{md,json}`.
 
 ## Web UI — LogSentinel
 
@@ -131,8 +173,8 @@ the port, `--no-browser` to skip opening a tab). It needs nothing beyond
   requests, and buttons to confirm or dismiss it. Verdicts and notes are saved
   to `outputs/verdicts.json` and survive re-runs.
 - **Run pipeline** — upload a CSV (saved to `data/uploads/`), check that the
-  required columns are present, set the expected anomaly rate and the vote rule
-  (1, 2 or 3 of 3 models), and run. Logs without an `is_anomaly` column work
+  required columns are present, set the expected anomaly rate and the flag rule
+  (score ensemble, or 1, 2 or 3 of 3 models), and run. Logs without an `is_anomaly` column work
   too; the UI then hides the ground-truth metrics.
 - **Themes** — pick Graphite amber, Midnight SOC, Carbon violet, Terminal green
   or Nord frost from the sidebar. Your choice is remembered in the browser.

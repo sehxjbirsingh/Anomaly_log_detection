@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))
 
 from preprocessing import load_logs, engineer_features, build_feature_matrix
-from models import run_all_models, CONTAMINATION
+from models import run_all_models, CONTAMINATION, DEFAULT_MIN_VOTES, ENSEMBLE
 from visualize import pca_2d, plot_pca_grid, plot_score_distributions, plot_model_comparison, plot_anomaly_types
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -49,7 +49,7 @@ def _noop(step, message):
 
 
 def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATION,
-                 min_votes: int = 2, progress=None, verbose: bool = True) -> dict:
+                 min_votes: int = DEFAULT_MIN_VOTES, progress=None, verbose: bool = True) -> dict:
     """
     Runs the whole pipeline and writes everything to outputs/.
 
@@ -92,7 +92,7 @@ def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATIO
     consensus = results["consensus"]
 
     # 4. Evaluate (only possible when ground-truth labels exist)
-    progress(3, "Building consensus vote")
+    progress(3, "Combining models")
     has_labels = "is_anomaly" in df.columns
     eval_rows = []
     if has_labels:
@@ -112,8 +112,9 @@ def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATIO
         p = precision_score(y_true, consensus, zero_division=0)
         r = recall_score(y_true, consensus, zero_division=0)
         f1 = f1_score(y_true, consensus, zero_division=0)
-        eval_rows.append(("consensus", p, r, f1, float("nan")))
-        log(f"  {'consensus':20s} precision={p:.3f}  recall={r:.3f}  f1={f1:.3f}")
+        auc = roc_auc_score(y_true, results["ensemble_score"]) if min_votes == ENSEMBLE else float("nan")
+        eval_rows.append(("consensus", p, r, f1, auc))
+        log(f"  {'consensus':20s} precision={p:.3f}  recall={r:.3f}  f1={f1:.3f}  ({rule_label(min_votes)})")
 
     # 5. Outputs
     progress(4, "Writing charts and report")
@@ -125,6 +126,7 @@ def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATIO
     results_df["dbscan_pred"] = results["dbscan"]["pred"]
     results_df["consensus_pred"] = consensus.values
     results_df["votes"] = results["votes"].values
+    results_df["ensemble_score"] = results["ensemble_score"]
     results_df.to_csv(RESULTS_CSV, index=False)
     log(f"  Saved: {RESULTS_CSV}")
 
@@ -157,6 +159,8 @@ def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATIO
         "features": int(X_scaled.shape[1]),
         "contamination": float(contamination),
         "min_votes": int(min_votes),
+        "rule": rule_label(min_votes),
+        "dbscan_eps": float(results["dbscan"]["model"].eps_),
         "has_labels": bool(has_labels),
         "finished_at": datetime.now().isoformat(timespec="seconds"),
         "metrics": {
@@ -172,7 +176,13 @@ def run_pipeline(data_path: str = DATA_PATH, contamination: float = CONTAMINATIO
     return meta
 
 
-def write_report(eval_rows, top_anomalies, df, consensus, min_votes=2):
+def rule_label(min_votes):
+    if min_votes == ENSEMBLE:
+        return "score ensemble: max rank of Isolation Forest and k-NN distance"
+    return f">={min_votes}/3 models vote"
+
+
+def write_report(eval_rows, top_anomalies, df, consensus, min_votes=DEFAULT_MIN_VOTES):
     report_path = os.path.join(OUTPUT_DIR, "report.md")
     n_total = len(df)
     n_flagged = int(consensus.sum())
@@ -181,7 +191,7 @@ def write_report(eval_rows, top_anomalies, df, consensus, min_votes=2):
     lines = []
     lines.append("# Anomaly Detection Report — System Logs\n")
     lines.append(f"**Total log entries analyzed:** {n_total}")
-    lines.append(f"**Entries flagged as anomalous (consensus, >={min_votes}/3 models):** {n_flagged}")
+    lines.append(f"**Entries flagged as anomalous (consensus, {rule_label(min_votes)}):** {n_flagged}")
     if has_labels:
         lines.append(f"**True injected anomalies (ground truth, evaluation only):** {int(df['is_anomaly'].sum())}\n")
     else:

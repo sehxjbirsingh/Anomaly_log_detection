@@ -46,7 +46,7 @@ CHART_FILES = ["pca_comparison.png", "score_distributions.png",
                "model_comparison.png", "anomaly_types_caught.png"]
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 STEP_LABELS = ["Load logs", "Engineer features", "Isolation Forest · LOF · DBSCAN",
-               "Consensus vote", "Charts and report"]
+               "Combine models", "Charts and report"]
 MODEL_KEYS = {"isolation_forest": "if_pred", "lof": "lof_pred", "dbscan": "dbscan_pred",
               "consensus": "consensus_pred"}
 
@@ -180,7 +180,7 @@ def build_summary():
             "rows": len(df),
             "features": meta.get("features"),
             "contamination": meta.get("contamination", pipeline.CONTAMINATION),
-            "min_votes": meta.get("min_votes", 2),
+            "min_votes": meta.get("min_votes", pipeline.DEFAULT_MIN_VOTES),
             "has_labels": "is_anomaly" in df.columns,
             "ground_truth": int(df["is_anomaly"].sum()) if "is_anomaly" in df.columns else None,
             "finished_at": meta.get("finished_at") or datetime.fromtimestamp(
@@ -269,7 +269,7 @@ def build_event(event_id: int):
         "n_normal": n_normal,
         "votes": int(r["votes"]),
         "consensus": int(r["consensus_pred"]),
-        "min_votes": meta.get("min_votes", 2),
+        "min_votes": meta.get("min_votes", pipeline.DEFAULT_MIN_VOTES),
         "models": {
             "isolation_forest": {"pred": int(r["if_pred"]), "score": float(r["if_score"]),
                                  "rank": rank, "median": float(scores.median())},
@@ -364,8 +364,8 @@ def start_run(dataset_rel, contamination, min_votes):
     path = resolve_dataset(dataset_rel)
     if not 0.001 <= contamination <= 0.5:
         raise ValueError("Expected anomaly rate must be between 0.1% and 50%")
-    if min_votes not in (1, 2, 3):
-        raise ValueError("Vote rule must be 1, 2 or 3")
+    if min_votes not in (0, 1, 2, 3):
+        raise ValueError("Flag rule must be 0 (ensemble), 1, 2 or 3")
     with _run_lock:
         if _run["status"] == "running":
             raise RuntimeError("A run is already in progress")
@@ -452,7 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"datasets": list_datasets(),
                                        "required": pipeline.REQUIRED_COLUMNS,
                                        "defaults": {"contamination": pipeline.CONTAMINATION,
-                                                    "min_votes": 2},
+                                                    "min_votes": pipeline.DEFAULT_MIN_VOTES},
                                        "last": load_meta()})
             if p == "/api/run/status":
                 return self.send_json(_run)
@@ -475,7 +475,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = self.read_json()
                 start_run(body.get("dataset"),
                           float(body.get("contamination", pipeline.CONTAMINATION)),
-                          int(body.get("min_votes", 2)))
+                          int(body.get("min_votes", pipeline.DEFAULT_MIN_VOTES)))
                 return self.send_json(_run, HTTPStatus.ACCEPTED)
             if p == "/api/upload":
                 return self.upload()
